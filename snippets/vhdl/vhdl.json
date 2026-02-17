@@ -8,6 +8,14 @@
             "use ieee.numeric_std.all;"
         ]
     },
+    "comment_section": {
+        "prefix": "---,comsec",
+        "description": "2 comment lines",
+        "body": [
+            "------------------------------------------------",
+            "------------------------------------------------"
+        ]
+    },
     "entity_declaration": {
         "prefix": "ent",
         "description": "Entity Declaration",
@@ -251,16 +259,19 @@
         "prefix": "cproc, processc",
         "description": "Combinational Process",
         "body": [
+            "------------------------------------------------",
             "${1:proc_name}: process(${2:sensitivity_list})",
             "begin",
             "\t$0",
-            "end process $1;"
+            "end process $1;",
+            "------------------------------------------------"
         ]
     },
     "asynchronous_reset_clocked_process": {
         "prefix": "aproc, processa",
         "description": "Clocked Process (Asynchronous Reset)",
         "body": [
+            "------------------------------------------------",
             "${1:proc_name}: process(${3:clk}, ${4:rst})",
             "begin",
             "\tif ${4:rst} = ${5:rst_val} then",
@@ -268,7 +279,24 @@
             "\telsif ${2|rising_edge,falling_edge|}(${3:clk}) then",
             "\t\t",
             "\tend if;",
-            "end process $1;"
+            "end process $1;",
+            "------------------------------------------------"
+        ]
+    },
+    "kalray_asynchronous_reset_clocked_process": {
+        "prefix": "kaproc",
+        "description": "Clocked Process (Asynchronous Reset)",
+        "body": [
+            "------------------------------------------------",
+            "${1:proc_name}: process(aligned_clk, i_resetn)",
+            "begin",
+            "\tif i_resetn = '0' then",
+            "\t\t$0",
+            "\telsif rising_edge(aligned_clk) then",
+            "\t\t",
+            "\tend if;",
+            "end process $1;",
+            "------------------------------------------------"
         ]
     },
     "synchronous_reset_clocked_process": {
@@ -388,34 +416,31 @@
             "use ieee.std_logic_1164.all;",
             "use ieee.numeric_std.all;",
             "",
+            "library lib_common_units_src_vhdl;",
+            "use     lib_common_units_src_vhdl.all;",
+            "",
+            "library lib_mppa_package_src_vhdl;",
+            "use     lib_mppa_package_src_vhdl.misc_utils_package.all;",
+            "",
             "entity ${1:$TM_FILENAME_BASE} is",
             "\tport (",
-            "\t\ti_unaligned_clk : input  std_logic;",
-            "\t\ti_resetn        : input  std_logic;",
+            "\t\ti_unaligned_clk : in  std_logic;",
+            "\t\ti_resetn        : in  std_logic;",
             "\t\t$0",
             "\t);",
             "end entity ${1:$TM_FILENAME_BASE};",
             "",
             "architecture ${2:rtl} of ${1:$TM_FILENAME_BASE} is",
             "",
-            "--------------------------------------------------",
-            "-- COMPONENTS",
-            "--------------------------------------------------",
+            "\t-- COMPONENTS",
             "\tcomponent mppa_clock_aligner is",
             "\t\tport (",
-            "\t\t\tclk_in  : input std_logic;",
-            "\t\t\tclk_out : input std_logic",
+            "\t\t\tclk_in  : in  std_logic;",
+            "\t\t\tclk_out : out std_logic",
             "\t);",
             "\tend component;",
             "",
-            "--------------------------------------------------",
-            "-- TYPES",
-            "--------------------------------------------------",
-            "",
-            "",
-            "--------------------------------------------------",
-            "-- SIGNALS",
-            "--------------------------------------------------",
+            "\t-- SIGNALS",
             "\tsignal aligned_clk : std_logic;",
             "",
             "begin",
