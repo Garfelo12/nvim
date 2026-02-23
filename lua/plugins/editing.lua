@@ -22,4 +22,10 @@ return {
       require('mini.ai').setup()
     end,
   },
+  {
+    'tpope/vim-repeat',
+  },
+  {
+    'justinmk/vim-sneak',
+  }
 }
