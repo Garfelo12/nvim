@@ -85,4 +85,13 @@ return {
       require("config.plugins.goto")
     end,
   },
+  {
+  "homerours/jumper.nvim",
+   dependencies = {
+       'nvim-telescope/telescope.nvim', -- for Telescope backend
+   },
+   config = function()
+     require("config.plugins.jumper")
+   end,
+  },
 }
