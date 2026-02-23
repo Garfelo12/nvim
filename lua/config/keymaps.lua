@@ -3,7 +3,36 @@ local map = vim.keymap.set
 map("n","<Space>","",{})
 vim.g.mapleader = " "
 
-local opts = { noremap = true, silent = true }
+map("n", "à", "0", { noremap = true, silent = true})
+map("n", "&", "1", { noremap = true, silent = true})
+map("n", "é", "2", { noremap = true, silent = true})
+map("n", "\"", "3", { noremap = true, silent = true})
+map("n", "'", "4", { noremap = true, silent = true})
+map("n", "(", "5", { noremap = true, silent = true})
+map("n", "-", "6", { noremap = true, silent = true})
+map("n", "è", "7", { noremap = true, silent = true})
+map("n", "_", "8", { noremap = true, silent = true})
+map("n", "ç", "9", { noremap = true, silent = true})
+map("n", "0", "à", { noremap = true, silent = true})
+map("n", "1", "&", { noremap = true, silent = true})
+map("n", "2", "é", { noremap = true, silent = true})
+map("n", "3", "\"", { noremap = true, silent = true})
+map("n", "4", "'", { noremap = true, silent = true})
+map("n", "5", "(", { noremap = true, silent = true})
+map("n", "6", "-", { noremap = true, silent = true})
+map("n", "7", "è", { noremap = true, silent = true})
+map("n", "8", "_", { noremap = true, silent = true})
+map("n", "9", "ç", { noremap = true, silent = true})
+
+map("i", "jk",          "<Esc>",    { noremap = true, silent = true })
+map("x", "jk",          "<Esc>",    { noremap = true, silent = true })
+map("n", "<leader>e",   ":Ex<CR>",  { noremap = true, silent = true })
+map("n", "<leader>w",   ":w<CR>",   { noremap = true, silent = true })
+map("n", "<leader>wq",  ":wq<CR>",  { noremap = true, silent = true })
+map("n", "<leader>wqa", ":wqa<CR>", { noremap = true, silent = true })
+map("n", "<leader>q",   ":q<CR>",   { noremap = true, silent = true })
+map("n", "<leader>qq",  ":q!<CR>",  { noremap = true, silent = true })
+map("n", "<leader>qqa", ":qa!<CR>", { noremap = true, silent = true })
 
 -- Terminal
 map('t', '<Leader><ESC>', '<C-\\><C-n>', opts)
