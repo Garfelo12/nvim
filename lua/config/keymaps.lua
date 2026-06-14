@@ -3,25 +3,59 @@ local map = vim.keymap.set
 map("n","<Space>","",{})
 vim.g.mapleader = " "
 
-map("i", "jk",          "<Esc>",    { noremap = true, silent = true })
-map("x", "jk",          "<Esc>",    { noremap = true, silent = true })
-map("n", "<leader>e",   ":Ex<CR>",  { noremap = true, silent = true })
-map("n", "<leader>w",   ":w<CR>",   { noremap = true, silent = true })
-map("n", "<leader>wq",  ":wq<CR>",  { noremap = true, silent = true })
-map("n", "<leader>wqa", ":wqa<CR>", { noremap = true, silent = true })
-map("n", "<leader>q",   ":q<CR>",   { noremap = true, silent = true })
-map("n", "<leader>qq",  ":q!<CR>",  { noremap = true, silent = true })
-map("n", "<leader>qqa", ":qa!<CR>", { noremap = true, silent = true })
+local opts = { noremap = true, silent = true }
 
-map("n", "<C-j>", "10j", { noremap = true, silent = true })
-map("n", "<C-j>", "10j", { noremap = true, silent = true })
-map("v", "<C-j>", "10j", { noremap = true, silent = true })
-map("v", "<C-k>", "10k", { noremap = true, silent = true })
-map("x", "<C-k>", "10k", { noremap = true, silent = true })
-map("x", "<C-k>", "10k", { noremap = true, silent = true })
+-- Terminal
+map('t', '<Leader><ESC>', '<C-\\><C-n>', opts)
+map('n', '<leader>te', ':terminal<CR>',  opts)
+
+-- Goto
+map("n", "gd", "<cmd>lua vim.lsp.buf.definition()<cr>", opts)
+
+-- AZERTY -> chiffres
+map({"n","x","v"}, "&", "1", opts)
+map({"n","x","v"}, "é", "2", opts)
+map({"n","x","v"}, '"', "3", opts)
+map({"n","x","v"}, "'", "4", opts)
+map({"n","x","v"}, "(", "5", opts)
+map({"n","x","v"}, "-", "6", opts)
+map({"n","x","v"}, "è", "7", opts)
+map({"n","x","v"}, "_", "8", opts)
+map({"n","x","v"}, "ç", "9", opts)
+map({"n","x","v"}, "à", "0", opts)
+
+-- chiffres -> AZERTY
+map({"n","x","v"}, "1", "&", opts)
+map({"n","x","v"}, "2", "é", opts)
+map({"n","x","v"}, "3", '"', opts)
+map({"n","x","v"}, "4", "'", opts)
+map({"n","x","v"}, "5", "(", opts)
+map({"n","x","v"}, "6", "-", opts)
+map({"n","x","v"}, "7", "è", opts)
+map({"n","x","v"}, "8", "_", opts)
+map({"n","x","v"}, "9", "ç", opts)
+map({"n","x","v"}, "0", "à", opts)
+
+map("i", "jk",          "<Esc>",    opts)
+map("x", "jk",          "<Esc>",    opts)
+map("n", "<leader>e",   ":Ex<CR>",  opts)
+map("n", "<leader>w",   ":w<CR>",   opts)
+map("n", "<leader>wq",  ":wq<CR>",  opts)
+map("n", "<leader>wqa", ":wqa<CR>", opts)
+map("n", "<leader>q",   ":q<CR>",   opts)
+map("n", "<leader>qq",  ":q!<CR>",  opts)
+map("n", "<leader>qqa", ":qa!<CR>", opts)
+
+map("n", "<C-j>", "10j", opts)
+map("n", "<C-j>", "10j", opts)
+map("v", "<C-j>", "10j", opts)
+map("v", "<C-k>", "10k", opts)
+map("x", "<C-k>", "10k", opts)
+map("x", "<C-k>", "10k", opts)
 
 -- Training
-map("n", "<Esc>", "<Nop>", { noremap = true, silent = true })
+map("n", "<Esc>", "<Nop>", opts)
+
 map({ "n", "i", "v" }, "<Up>", "<Nop>", opts)
 map({ "n", "i", "v" }, "<Down>", "<Nop>", opts)
 map({ "n", "i", "v" }, "<Left>", "<Nop>", opts)
@@ -58,3 +92,24 @@ map("n", "<C-w>f",     "<Cmd>VentanaShiftMaintainLinear<CR>")
 -- Align
 map("x", "ga", "<Plug>(EasyAlign)", { noremap = false })
 map("n", "ga", "<Plug>(EasyAlign)", { noremap = false })
+
+-- Format
+map("n", "<leader>ma", "<CMD>:lua vim.lsp.buf.format({name = 'null-ls'})<CR>", opts)
+
+-- Seach and replace
+local opts = {}
+map("n", "<leader>rs",  "<CMD>SearchReplaceSingleBufferSelections<CR>",      opts)
+map("n", "<leader>ro",  "<CMD>SearchReplaceSingleBufferOpen<CR>",            opts)
+map("n", "<leader>ra",  "<CMD>SearchReplaceSingleBufferCWord<CR>",           opts)
+map("n", "<leader>rA",  "<CMD>SearchReplaceSingleBufferCWORD<CR>",           opts)
+map("n", "<leader>re",  "<CMD>SearchReplaceSingleBufferCExpr<CR>",           opts)
+map("n", "<leader>rf",  "<CMD>SearchReplaceSingleBufferCFile<CR>",           opts)
+map("n", "<leader>rbs", "<CMD>SearchReplaceMultiBufferSelections<CR>",       opts)
+map("n", "<leader>rbo", "<CMD>SearchReplaceMultiBufferOpen<CR>",             opts)
+map("n", "<leader>rbw", "<CMD>SearchReplaceMultiBufferCWord<CR>",            opts)
+map("n", "<leader>rbW", "<CMD>SearchReplaceMultiBufferCWORD<CR>",            opts)
+map("n", "<leader>rbe", "<CMD>SearchReplaceMultiBufferCExpr<CR>",            opts)
+map("n", "<leader>rbf", "<CMD>SearchReplaceMultiBufferCFile<CR>",            opts)
+
+-- show the effects of a search / replace in a live preview window
+vim.o.inccommand = "split"

@@ -4,11 +4,20 @@ parser_config.vhdl = {
   install_info = {
     url = "https://github.com/jpt13653903/tree-sitter-vhdl.git",
     files = { 'src/parser.c', 'src/scanner.c' },
-    revision = "v1.0.0",
     generate_requires_npm = false,
     requires_generate_from_grammar = false,
   },
   filetype = 'vhd',
+}
+
+parser_config.systemverilog = {
+  install_info = {
+    url = "https://github.com/gmlarumbe/tree-sitter-systemverilog.git",
+    files = { 'src/parser.c'},
+    generate_requires_npm = false,
+    requires_generate_from_grammar = false,
+  },
+  filetype = 'sv', 'svh'
 }
 
 require'nvim-treesitter.configs'.setup {
@@ -34,7 +43,7 @@ require'nvim-treesitter.configs'.setup {
         "comment", "markdown", "markdown_inline",
         "json", "yaml", "toml", "regex",
         "git_rebase", "gitcommit", "gitattributes",
-        "verilog", "vhdl",
+        "vhdl", "systemverilog", "verilog"
     },
 }
 
