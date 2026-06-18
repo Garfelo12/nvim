@@ -60,10 +60,10 @@ au("TextYankPost", {
   callback = function() vim.highlight.on_yank({ higroup = "IncSearch", timeout = 120 }) end,
 })
 
---au("BufWritePre", {
---  pattern  = "*",
---  callback = function() vim.cmd([[%s/\s\+$//e]]) end,
---})
+au("BufWritePre", {
+  pattern  = "*",
+  callback = function() vim.cmd([[%s/\s\+$//e]]) end,
+})
 
 -- LSP keymaps, buffer-local, only once a server attaches
 au("LspAttach", {
@@ -121,7 +121,8 @@ map({ "n", "x", "v" }, "0", "à", opts)
 map({ "i", "x" }, "jk", "<Esc>", opts)
 
 -- File operations
-map("n", "<leader>e",   ":Ex<CR>",   opts)
+--map("n", "<leader>e",   ":Ex<CR>",   opts)
+map("n", "<leader>e",   ":Oil<CR>",   opts)
 map("n", "<leader>w",   ":w<CR>",    opts)
 map("n", "<leader>wq",  ":wq<CR>",   opts)
 map("n", "<leader>wqa", ":wqa<CR>",  opts)
@@ -187,11 +188,6 @@ map("n", "<leader>rbw", "<CMD>SearchReplaceMultiBufferCWord<CR>",        opts)
 map("n", "<leader>rbW", "<CMD>SearchReplaceMultiBufferCWORD<CR>",        opts)
 map("n", "<leader>rbe", "<CMD>SearchReplaceMultiBufferCExpr<CR>",        opts)
 map("n", "<leader>rbf", "<CMD>SearchReplaceMultiBufferCFile<CR>",        opts)
-
--- Window layout (ventana.nvim)
-map("n", "<C-w><C-t>", "<Cmd>VentanaTranspose<CR>",            opts)
-map("n", "<C-w><C-f>", "<Cmd>VentanaShift<CR>",                opts)
-map("n", "<C-w>f",     "<Cmd>VentanaShiftMaintainLinear<CR>",  opts)
 
 -- Claude Code
 map("n", "<leader>ac", "<cmd>ClaudeCode<cr>",            { desc = "Toggle Claude" })
@@ -426,7 +422,6 @@ require("lazy").setup({
       default_replace_multi_buffer_options  = "egcI",
     },
   },
-  { "jyscao/ventana.nvim" },
 
   -- ── Claude Code (native terminal, no snacks dependency)
   {
@@ -452,6 +447,10 @@ require("lazy").setup({
     -- dependencies = { "nvim-tree/nvim-web-devicons" }, -- use if you prefer nvim-web-devicons
     -- Lazy loading is not recommended because it is very tricky to make it work correctly in all situations.
     lazy = false,
+    config = function()
+      require("oil").setup({
+      })
+    end,
   },
 
 }, {
