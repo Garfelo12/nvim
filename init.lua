@@ -1,7 +1,7 @@
 -- ════════════════════════════════════════════════════════
 --  Neovim config — targets Nvim >= 0.12
 --
---  Minimalist RTL-first IDE. Core: vhdl_ls + snippets + treesitter
+--  Minimalist RTL-first IDE. Core: dvt + snippets + treesitter
 --  for VHDL / Verilog / SystemVerilog. Everything else is kept lean:
 --  lazy.nvim + nvim-lspconfig (the portable, version-agnostic stack),
 --  built-in statusline, netrw as the file explorer. No dashboard,
@@ -33,23 +33,32 @@ o.tabstop        = 2
 o.ignorecase     = true
 o.smartcase      = true
 o.inccommand     = "split"
-o.laststatus     = 2          -- per-window statusline
-o.winborder      = "rounded"  -- default border for floats (hover, etc.)
-o.arabicshape    = true       -- proper Arabic glyph shaping
-o.shortmess:append("I")       -- skip the intro splash screen
+o.laststatus     = 2                     -- per-window statusline
+o.winborder      = "rounded"             -- default border for floats (hover, etc.)
+o.arabicshape    = true                  -- proper Arabic glyph shaping
+o.shortmess:append("I")                  -- skip the intro splash screen
 
 -- Built-in statusline (replaces lualine): file, flags, branch, ft, position
 o.statusline = " %f %m%r%=%{get(b:,'gitsigns_head','')}  %y  %l:%c  %P "
 
-vim.diagnostic.config({
-  virtual_text     = true,
-  signs            = true,
-  underline        = true,
-  update_in_insert = false,
-  severity_sort    = true,
-})
-
 vim.g.mapleader = " "  -- must be set before plugins load
+
+-- ╭──────────────────────────────────────────────────────╮
+-- │                     Diagnotic                          │
+-- ╰──────────────────────────────────────────────────────╯
+-- Diagnostics: rely on a floating box rather than inline squiggles
+vim.diagnostic.config({
+  underline     = true,      -- set false if you want the squiggle gone entirely
+  severity_sort = true,
+  virtual_text  = false,     -- no inline text; the float carries the message
+  float = {
+    focusable = false,
+    border    = "rounded",
+    source    = true,        -- show which server (dvt/null-ls) emitted it
+    header    = "",
+    prefix    = "",
+  },
+})
 
 -- ╭──────────────────────────────────────────────────────╮
 -- │                     Autocmds                          │
@@ -78,12 +87,10 @@ au("LspAttach", {
   end,
 })
 
--- ClaudeCode: add file from any tree/explorer buffer
-au("FileType", {
-  pattern  = { "NvimTree", "neo-tree", "oil", "minifiles", "netrw", "snacks_picker_list" },
-  callback = function(ev)
-    vim.keymap.set("n", "<leader>as", "<cmd>ClaudeCodeTreeAdd<cr>",
-      { buffer = ev.buf, silent = true, desc = "Add file to Claude" })
+-- Pop the diagnostic box when the cursor sits on a line for `updatetime` ms
+au("CursorHold", {
+  callback = function()
+    vim.diagnostic.open_float(nil, { focus = false, scope = "line" })
   end,
 })
 
@@ -156,13 +163,6 @@ map("n", "<leader>zd", function() require("telescope").extensions.jumper.jump_to
 map("n", "<leader>zf", function() require("telescope").extensions.jumper.jump_to_file() end,      opts)
 map("n", "<leader>zu", function() require("telescope").extensions.jumper.find_in_files() end,     opts)
 
--- Trouble
-map("n", "<leader>xx", function() require("trouble").toggle() end,                                            opts)
-map("n", "<leader>xw", function() require("trouble").toggle({ mode = "diagnostics" }) end,                    opts)
-map("n", "<leader>xd", function() require("trouble").toggle({ mode = "diagnostics", filter = { buf = 0 } }) end, opts)
-map("n", "<leader>xq", function() require("trouble").toggle({ mode = "qflist" }) end,                         opts)
-map("n", "<leader>xl", function() require("trouble").toggle({ mode = "loclist" }) end,                        opts)
-
 -- LuaSnip
 map({ "i" },      "<C-K>", function() require("luasnip").expand() end,    { silent = true })
 map({ "i", "s" }, "<C-L>", function() require("luasnip").jump(1) end,     { silent = true })
@@ -189,16 +189,8 @@ map("n", "<leader>rbW", "<CMD>SearchReplaceMultiBufferCWORD<CR>",        opts)
 map("n", "<leader>rbe", "<CMD>SearchReplaceMultiBufferCExpr<CR>",        opts)
 map("n", "<leader>rbf", "<CMD>SearchReplaceMultiBufferCFile<CR>",        opts)
 
--- Claude Code
-map("n", "<leader>ac", "<cmd>ClaudeCode<cr>",            { desc = "Toggle Claude" })
-map("n", "<leader>af", "<cmd>ClaudeCodeFocus<cr>",       { desc = "Focus Claude" })
-map("n", "<leader>ar", "<cmd>ClaudeCode --resume<cr>",   { desc = "Resume Claude" })
-map("n", "<leader>aC", "<cmd>ClaudeCode --continue<cr>", { desc = "Continue Claude" })
-map("n", "<leader>am", "<cmd>ClaudeCodeSelectModel<cr>", { desc = "Select model" })
-map("n", "<leader>ab", "<cmd>ClaudeCodeAdd %<cr>",       { desc = "Add buffer" })
-map("v", "<leader>as", "<cmd>ClaudeCodeSend<cr>",        { desc = "Send to Claude" })
-map("n", "<leader>aa", "<cmd>ClaudeCodeDiffAccept<cr>",  { desc = "Accept diff" })
-map("n", "<leader>ad", "<cmd>ClaudeCodeDiffDeny<cr>",    { desc = "Deny diff" })
+-- Treesitter
+map("n", "<leader>fs", "<cmd>Telescope treesitter<CR>", { desc = "Symbols (treesitter)" })
 
 -- ── RTL / Language layout (<leader>L prefix) ─────────────
 map("n", "<leader>Lr", function()                       -- toggle right-to-left
@@ -211,17 +203,45 @@ map("n", "<leader>Lh", "<cmd>setlocal rightleft keymap=hebrew<CR>", { desc = "He
 map("n", "<leader>Le", "<cmd>setlocal norightleft keymap=<CR>",     { desc = "LTR (reset)" })
 -- In insert mode, built-in <C-^> toggles between active keymap and none
 
+-- Cd to current directory
+map("n", "<leader>cd", function()
+  local dir
+  if vim.bo.filetype == "oil" then
+    dir = require("oil").get_current_dir()      -- the folder Oil is showing
+  else
+    dir = vim.fn.expand("%:p:h")                -- the current file's folder
+  end
+  if dir and dir ~= "" then
+    vim.cmd.cd(vim.fn.fnameescape(dir))
+    vim.notify("cwd → " .. vim.fn.getcwd())
+  end
+end, { desc = "cd to current dir (file or Oil)" })
+
+-- Grep in dir
+map("n", "<leader>fG", function()
+  vim.ui.input({ prompt = "Grep in dir: ", default = vim.fn.getcwd(), completion = "dir" }, function(dir)
+    if dir and dir ~= "" then
+      require("telescope.builtin").live_grep({ cwd = dir })
+    end
+  end)
+end, { desc = "Grep in a specific dir" })
+
 -- ╭──────────────────────────────────────────────────────╮
 -- │                  lazy.nvim bootstrap                  │
 -- ╰──────────────────────────────────────────────────────╯
--- This build of Nvim 0.12 ships without vim.pack, so we use lazy.nvim
--- (the standard, version-agnostic plugin manager).
+-- Bootstrap lazy.nvim
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
-  local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable",
-    "https://github.com/folke/lazy.nvim.git", lazypath })
+  local lazyrepo = "https://github.com/folke/lazy.nvim.git"
+  local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
   if vim.v.shell_error ~= 0 then
-    error("Failed to clone lazy.nvim:\n" .. out)
+    vim.api.nvim_echo({
+      { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
+      { out, "WarningMsg" },
+      { "\nPress any key to exit..." },
+    }, true, {})
+    vim.fn.getchar()
+    os.exit(1)
   end
 end
 vim.opt.rtp:prepend(lazypath)
@@ -261,6 +281,8 @@ require("lazy").setup({
       },
     },
   },
+
+  -- ──File system navigation ─────────────────────────────────────
   {
     "homerours/jumper.nvim",
     dependencies = { "nvim-telescope/telescope.nvim" },
@@ -272,34 +294,90 @@ require("lazy").setup({
   -- ── Treesitter (main branch — follows upstream lazy.nvim guide) ─
   -- VHDL / Verilog are the mandated languages (the verilog parser also
   -- covers SystemVerilog); the rest are sensible defaults for editing.
+  -- ── Treesitter (main — required for Neovim 0.12) ────────
   {
     "nvim-treesitter/nvim-treesitter",
-    lazy  = false,
+    branch = "master",
     build = ":TSUpdate",
+    event = { "BufReadPost", "BufNewFile" },
     config = function()
-      -- SystemVerilog buffers use the verilog parser
-      vim.treesitter.language.register("verilog", "systemverilog")
-
-      require("nvim-treesitter").install({
-        "vhdl", "verilog",
-        "lua", "vim", "bash", "json", "yaml", "toml", "markdown",
-      })
-
-      vim.api.nvim_create_autocmd("FileType", {
-        pattern = {
-          "vhdl", "verilog", "systemverilog",
-          "lua", "vim", "sh", "bash", "json", "yaml", "toml", "markdown",
+      require("nvim-treesitter.configs").setup({
+        ensure_installed = {
+          "lua", "vim", "vimdoc", "bash", "python",
+          "c", "cpp", "vhdl", "verilog",
         },
-        callback = function() pcall(vim.treesitter.start) end,
+        auto_install = true,
+        highlight = { enable = true },
+        indent = { enable = true },
       })
     end,
   },
 
-  -- ── Diagnostics list ─────────────────────────────────
+-- ── Text objects (main) ─────────────────────────────────
   {
-    "folke/trouble.nvim",
-    dependencies = { "nvim-tree/nvim-web-devicons" },
-    opts = {},
+    "nvim-treesitter/nvim-treesitter-textobjects",
+    branch = "main",
+    dependencies = { "nvim-treesitter/nvim-treesitter" },
+    config = function()
+      require("nvim-treesitter-textobjects").setup({ move = { set_jumps = true } })
+
+      local move = require("nvim-treesitter-textobjects.move")
+      local sel  = require("nvim-treesitter-textobjects.select")
+      local ok, rep = pcall(require, "nvim-treesitter-textobjects.repeatable_move")
+
+      -- ── Navigation: key -> { capture, description } ──────
+      -- Every capture is real: standard ones from the official query,
+      -- granular ones from the custom block you appended to textobjects.scm.
+      local nav = {
+        c = { "@class.outer",       "process/arch/entity" },
+        f = { "@function.outer",    "subprogram" },
+        i = { "@conditional.outer", "if/case" },
+        l = { "@loop.outer",        "loop" },
+        b = { "@block.outer",       "instantiation/generate" },
+        s = { "@signal.outer",      "signal" },
+        k = { "@constant.outer",    "constant" },
+        v = { "@variable.outer",    "variable" },
+        y = { "@type.outer",        "type" },
+        d = { "@component.outer",   "component" },
+        u = { "@instance.outer",    "instantiation" },
+        p = { "@process.outer",     "process" },
+        r = { "@subprogram.outer",  "subprogram" },
+        g = { "@generate.outer",    "generate" },
+        e = { "@entity.outer",      "entity" },
+      }
+
+      -- AZERTY-friendly: `ù`+letter = next, `ù`+SHIFT+letter = previous.
+      -- `ù` is one unshifted key; `[` / `]` would need AltGr.
+      for key, spec in pairs(nav) do
+        local q, desc = spec[1], spec[2]
+        local nxt = function() move.goto_next_start(q, "textobjects") end
+        local prv = function() move.goto_previous_start(q, "textobjects") end
+        if ok and rep.make_repeatable_move_pair then          -- make ; / , repeat them
+          nxt, prv = rep.make_repeatable_move_pair(nxt, prv)
+        end
+        vim.keymap.set({ "n","x","o" }, "ù"..key,         nxt, { desc = "Next "..desc })
+        vim.keymap.set({ "n","x","o" }, "!"..key, prv, { desc = "Prev "..desc })
+      end
+
+      -- Repeat the last jump: ; = same direction, , = opposite (both easy on AZERTY)
+      if ok and rep.repeat_last_move then
+        vim.keymap.set({ "n","x","o" }, ";", rep.repeat_last_move)
+        vim.keymap.set({ "n","x","o" }, ",", rep.repeat_last_move_opposite)
+      end
+
+      -- ── Select text objects (plain letters — already AZERTY-fine) ──
+      for lhs, q in pairs({
+        ["af"] = "@function.outer",    ["if"] = "@function.inner",
+        ["ac"] = "@class.outer",       ["ic"] = "@class.inner",
+        ["ai"] = "@conditional.outer", ["ii"] = "@conditional.inner",
+        ["al"] = "@loop.outer",        ["il"] = "@loop.inner",
+        ["ab"] = "@block.outer",       ["ib"] = "@block.inner",
+        ["ap"] = "@parameter.outer",   ["ip"] = "@parameter.inner",
+      }) do
+        vim.keymap.set({ "x","o" }, lhs, function() sel.select_textobject(q, "textobjects") end,
+          { desc = "Select "..q })
+      end
+    end,
   },
 
   -- ── LSP ──────────────────────────────────────────────
@@ -307,10 +385,25 @@ require("lazy").setup({
     "neovim/nvim-lspconfig",
     dependencies = { "hrsh7th/cmp-nvim-lsp" },
     config = function()
-      -- rust_hdl VHDL language server (binary: vhdl_ls)
-      require("lspconfig").vhdl_ls.setup({
-        capabilities = require("cmp_nvim_lsp").default_capabilities(),
-      })
+    local lspconfig = require'lspconfig'
+    local configs   = require'lspconfig.configs'
+    local util      = require'lspconfig.util'
+    local handlers = {
+        ["dvt/server/ping"] = vim.lsp.with(function() return {} end, {}),
+        ["dvt/diagrams/refreshDiagrams"] = vim.lsp.with(function () return {} end, {}),
+    }
+    configs.dvt = {
+        default_config = {
+            cmd = {"dvt_ls-stdio", "start .", "-lang vhdl"},
+            filetypes = {'vhdl'},
+            root_dir = util.root_pattern(".dvt") or
+                       util.find_git_ancestor,
+            single_file_support = true,
+        }
+    }
+    lspconfig.dvt.setup{
+        handlers = handlers,
+    }
     end,
   },
 
@@ -388,6 +481,15 @@ require("lazy").setup({
     end,
   },
 
+  -- ── Show indent lines   ──────────────────────────────
+  {
+    "lukas-reineke/indent-blankline.nvim",
+    main = "ibl",
+    ---@module "ibl"
+    ---@type ibl.config
+    opts = {},
+  },
+
   -- ── LSP definition peek ──────────────────────────────
   {
     "rmagatti/goto-preview",
@@ -423,19 +525,6 @@ require("lazy").setup({
     },
   },
 
-  -- ── Claude Code (native terminal, no snacks dependency)
-  {
-    "coder/claudecode.nvim",
-    opts = { terminal = { provider = "native" } },
-    cmd = {
-      "ClaudeCode", "ClaudeCodeFocus", "ClaudeCodeSelectModel",
-      "ClaudeCodeAdd", "ClaudeCodeSend", "ClaudeCodeTreeAdd",
-      "ClaudeCodeStatus", "ClaudeCodeStart", "ClaudeCodeStop",
-      "ClaudeCodeOpen", "ClaudeCodeClose",
-      "ClaudeCodeDiffAccept", "ClaudeCodeDiffDeny", "ClaudeCodeCloseAllDiffs",
-    },
-  },
-
   -- ── Oil file explorer
   {
     'stevearc/oil.nvim',
@@ -443,7 +532,16 @@ require("lazy").setup({
     ---@type oil.SetupOpts
     opts = {},
     -- Optional dependencies
-    dependencies = { { "nvim-mini/mini.icons", opts = {} } },
+    dependencies = { { "nvim-mini/mini.icons", opts = {
+        extension = {
+          vhd  = { glyph = "", hl = "MiniIconsBlue"  },
+          vhdl = { glyph = "", hl = "MiniIconsBlue"  },
+          v    = { glyph = "", hl = "MiniIconsGreen" },
+          vh   = { glyph = "", hl = "MiniIconsGreen" },
+          sv   = { glyph = "", hl = "MiniIconsCyan"  },
+          svh  = { glyph = "", hl = "MiniIconsCyan"  },
+        },
+    } } },
     -- dependencies = { "nvim-tree/nvim-web-devicons" }, -- use if you prefer nvim-web-devicons
     -- Lazy loading is not recommended because it is very tricky to make it work correctly in all situations.
     lazy = false,
@@ -453,6 +551,28 @@ require("lazy").setup({
     end,
   },
 
+-- ╭──────────────────────────────────────────────────────╮
+-- │                  Copilot integration                 │
+-- ╰──────────────────────────────────────────────────────╯
+  {
+    "CopilotC-Nvim/CopilotChat.nvim",
+    cmd = { "CopilotChat", "CopilotChatToggle", "CopilotChatModels" },
+    dependencies = {
+      "github/copilot.vim",       -- your official plugin as the auth backend
+      "nvim-lua/plenary.nvim",    -- you already have this
+    },
+    opts = {
+      window = {
+        layout = "vertical",      -- embedded side panel ("float" for a popup, "horizontal" for a bottom split)
+        width  = 0.35,            -- 35% of the editor width
+      },
+    },
+    keys = {
+      { "<leader>cc", "<cmd>CopilotChatToggle<cr>", mode = { "n", "v" }, desc = "Copilot Chat (toggle)" },
+      { "<leader>cm", "<cmd>CopilotChatModels<cr>",                      desc = "Copilot: pick model" },
+      { "<leader>cq", ":CopilotChat ",              mode = { "n", "v" }, desc = "Copilot: quick ask" },
+    },
+  },
 }, {
   lockfile         = vim.fn.stdpath("config") .. "/lazy-lock.json",
   change_detection = { notify = false },
