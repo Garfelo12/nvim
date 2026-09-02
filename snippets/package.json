@@ -1,0 +1,23 @@
+{
+  "name": "snippets",
+  "contributes": {
+    "snippets": [
+      {
+        "language": "vhdl",
+        "path": "./vhdl/vhdl.json"
+      },
+      {
+        "language": "verilog",
+        "path": "./verilog/verilog.json"
+      },
+      {
+        "language": "systemverilog",
+        "path": "./verilog/verilog.json"
+      },
+      {
+        "language": "systemverilog",
+        "path": "./systemverilog/systemverilog.json"
+      }
+    ]
+  }
+}

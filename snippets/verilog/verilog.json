@@ -1,0 +1,266 @@
+{
+    "comment_section": {
+        "prefix": "///,comsec",
+        "description": "2 comment lines",
+        "body": [
+            "//----------------------------------------------",
+            "//----------------------------------------------"
+        ]
+    },
+    "module_declaration": {
+        "prefix": "mod",
+        "description": "Module declaration (ANSI ports)",
+        "body": [
+            "module ${1:$TM_FILENAME_BASE} (",
+            "\t$0",
+            ");",
+            "",
+            "endmodule",
+            ""
+        ]
+    },
+    "module_parameterized": {
+        "prefix": "modp",
+        "description": "Parameterized module declaration",
+        "body": [
+            "module ${1:$TM_FILENAME_BASE} #(",
+            "\tparameter ${2:WIDTH} = ${3:8}",
+            ") (",
+            "\t$0",
+            ");",
+            "",
+            "endmodule",
+            ""
+        ]
+    },
+    "instance": {
+        "prefix": "inst",
+        "description": "Module instantiation",
+        "body": [
+            "${1:module_name} ${2:u_$1} (",
+            "\t.${3:port}(${4:signal})$0",
+            ");"
+        ]
+    },
+    "instance_parameterized": {
+        "prefix": "instp",
+        "description": "Parameterized module instantiation",
+        "body": [
+            "${1:module_name} #(",
+            "\t.${2:WIDTH}(${3:8})",
+            ") ${4:u_$1} (",
+            "\t.${5:port}(${6:signal})$0",
+            ");"
+        ]
+    },
+    "always_clocked_async": {
+        "prefix": "alwaysa, aff",
+        "description": "Clocked always (asynchronous active-low reset)",
+        "body": [
+            "//----------------------------------------------",
+            "always @(posedge ${1:clk} or negedge ${2:rst_n}) begin",
+            "\tif (!${2:rst_n}) begin",
+            "\t\t$0",
+            "\tend else begin",
+            "\t\t",
+            "\tend",
+            "end",
+            "//----------------------------------------------"
+        ]
+    },
+    "always_clocked_sync": {
+        "prefix": "alwayss, sff",
+        "description": "Clocked always (synchronous reset)",
+        "body": [
+            "always @(posedge ${1:clk}) begin",
+            "\tif (${2:rst}) begin",
+            "\t\t$0",
+            "\tend else begin",
+            "\t\t",
+            "\tend",
+            "end"
+        ]
+    },
+    "always_comb": {
+        "prefix": "alwaysc, comb",
+        "description": "Combinational always @(*)",
+        "body": [
+            "always @(*) begin",
+            "\t$0",
+            "end"
+        ]
+    },
+    "initial": {
+        "prefix": "initial",
+        "description": "Initial block",
+        "body": [
+            "initial begin",
+            "\t$0",
+            "end"
+        ]
+    },
+    "if": {
+        "prefix": "if",
+        "description": "If statement",
+        "body": ["if (${1:condition}) begin", "\t$0", "end"]
+    },
+    "if_else": {
+        "prefix": "ifelse",
+        "description": "If-else statement",
+        "body": [
+            "if (${1:condition}) begin",
+            "\t$0",
+            "end else begin",
+            "\t",
+            "end"
+        ]
+    },
+    "case": {
+        "prefix": "case",
+        "description": "Case statement",
+        "body": [
+            "case (${1:expression})",
+            "\t${2:choice}: begin",
+            "\t\t$0",
+            "\tend",
+            "\tdefault: begin",
+            "\t\t",
+            "\tend",
+            "endcase"
+        ]
+    },
+    "for": {
+        "prefix": "for",
+        "description": "For loop",
+        "body": [
+            "for (${1:i} = 0; $1 < ${2:N}; $1 = $1 + 1) begin",
+            "\t$0",
+            "end"
+        ]
+    },
+    "while": {
+        "prefix": "while",
+        "description": "While loop",
+        "body": ["while (${1:condition}) begin", "\t$0", "end"]
+    },
+    "generate_if": {
+        "prefix": "genif",
+        "description": "Generate if block",
+        "body": [
+            "generate",
+            "\tif (${1:condition}) begin : ${2:g_if}",
+            "\t\t$0",
+            "\tend",
+            "endgenerate"
+        ]
+    },
+    "generate_for": {
+        "prefix": "genfor",
+        "description": "Generate for block",
+        "body": [
+            "generate",
+            "\tfor (genvar ${1:i} = 0; $1 < ${2:N}; $1 = $1 + 1) begin : ${3:g_for}",
+            "\t\t$0",
+            "\tend",
+            "endgenerate"
+        ]
+    },
+    "generate_case": {
+        "prefix": "gencase",
+        "description": "Generate case block",
+        "body": [
+            "generate",
+            "\tcase (${1:expression})",
+            "\t\t${2:choice}: begin : ${3:g_case}",
+            "\t\t\t$0",
+            "\t\tend",
+            "\tendcase",
+            "endgenerate"
+        ]
+    },
+    "wire": {
+        "prefix": "wire",
+        "description": "Wire declaration",
+        "body": ["wire ${1:name};"]
+    },
+    "wire_vector": {
+        "prefix": "wirev",
+        "description": "Wire vector declaration",
+        "body": ["wire [${1:WIDTH}-1:0] ${2:name};"]
+    },
+    "reg": {
+        "prefix": "reg",
+        "description": "Reg declaration",
+        "body": ["reg ${1:name};"]
+    },
+    "reg_vector": {
+        "prefix": "regv",
+        "description": "Reg vector declaration",
+        "body": ["reg [${1:WIDTH}-1:0] ${2:name};"]
+    },
+    "parameter": {
+        "prefix": "param",
+        "description": "Parameter declaration",
+        "body": ["parameter ${1:NAME} = ${2:value};"]
+    },
+    "localparam": {
+        "prefix": "localparam, lparam",
+        "description": "Local parameter declaration",
+        "body": ["localparam ${1:NAME} = ${2:value};"]
+    },
+    "assign": {
+        "prefix": "assign",
+        "description": "Continuous assignment",
+        "body": ["assign ${1:dst} = ${2:expr};"]
+    },
+    "function": {
+        "prefix": "function, func",
+        "description": "Function declaration",
+        "body": [
+            "function ${1:[WIDTH-1:0]} ${2:func_name}(input ${3:[WIDTH-1:0]} ${4:arg});",
+            "\tbegin",
+            "\t\t$0",
+            "\tend",
+            "endfunction"
+        ]
+    },
+    "task": {
+        "prefix": "task",
+        "description": "Task declaration",
+        "body": [
+            "task ${1:task_name}(${2:input arg});",
+            "\tbegin",
+            "\t\t$0",
+            "\tend",
+            "endtask"
+        ]
+    },
+    "module_template": {
+        "prefix": "vlog",
+        "description": "Kalray Verilog module template",
+        "body": [
+            "//----------------------------------------------------------------------------------",
+            "//                             KALRAY-SA",
+            "//     Reproduction and Communication of this document is strictly prohibited",
+            "//       unless specifically authorized in writing by KALRAY-SA.",
+            "//",
+            "//----------------------------------------------------------------------------------",
+            "//  Ver     Modified By      Date         Changes",
+            "//  ---     -----------      ----         -------",
+            "//  1.0     T.ANGLIVIEL                   Initial version",
+            "//----------------------------------------------------------------------------------",
+            "//",
+            "//----------------------------------------------------------------------------------",
+            "",
+            "module ${1:$TM_FILENAME_BASE} #(",
+            "\tparameter ${2:WIDTH} = ${3:8}",
+            ") (",
+            "\tinput  wire            clk,",
+            "\tinput  wire            rst_n,",
+            "\t$0",
+            ");",
+            "",
+            "endmodule"
+        ]
+    }
+}

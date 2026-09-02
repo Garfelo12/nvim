@@ -1,0 +1,192 @@
+{
+    "always_ff_async": {
+        "prefix": "always_ff, aff",
+        "description": "always_ff (asynchronous active-low reset)",
+        "body": [
+            "//----------------------------------------------",
+            "always_ff @(posedge ${1:clk} or negedge ${2:rst_n}) begin",
+            "\tif (!${2:rst_n}) begin",
+            "\t\t$0",
+            "\tend else begin",
+            "\t\t",
+            "\tend",
+            "end",
+            "//----------------------------------------------"
+        ]
+    },
+    "always_ff_sync": {
+        "prefix": "always_ffs, sff",
+        "description": "always_ff (synchronous reset)",
+        "body": [
+            "always_ff @(posedge ${1:clk}) begin",
+            "\tif (${2:rst}) begin",
+            "\t\t$0",
+            "\tend else begin",
+            "\t\t",
+            "\tend",
+            "end"
+        ]
+    },
+    "always_comb": {
+        "prefix": "always_comb, comb",
+        "description": "always_comb block",
+        "body": ["always_comb begin", "\t$0", "end"]
+    },
+    "always_latch": {
+        "prefix": "always_latch, latch",
+        "description": "always_latch block",
+        "body": ["always_latch begin", "\t$0", "end"]
+    },
+    "logic": {
+        "prefix": "logic",
+        "description": "logic declaration",
+        "body": ["logic ${1:name};"]
+    },
+    "logic_vector": {
+        "prefix": "logicv",
+        "description": "logic vector declaration",
+        "body": ["logic [${1:WIDTH}-1:0] ${2:name};"]
+    },
+    "interface": {
+        "prefix": "interface",
+        "description": "Interface declaration",
+        "body": [
+            "interface ${1:$TM_FILENAME_BASE} #(",
+            "\tparameter ${2:WIDTH} = ${3:8}",
+            ") (",
+            "\tinput logic clk,",
+            "\tinput logic rst_n",
+            ");",
+            "",
+            "\t$0",
+            "",
+            "\tmodport ${4:master} (",
+            "\t\t",
+            "\t);",
+            "",
+            "endinterface"
+        ]
+    },
+    "modport": {
+        "prefix": "modport",
+        "description": "Modport declaration",
+        "body": [
+            "modport ${1:name} (",
+            "\t${2|input,output,inout|} ${3:signal}$0",
+            ");"
+        ]
+    },
+    "package": {
+        "prefix": "package, pkg",
+        "description": "Package declaration",
+        "body": [
+            "package ${1:$TM_FILENAME_BASE};",
+            "",
+            "\t$0",
+            "",
+            "endpackage"
+        ]
+    },
+    "class": {
+        "prefix": "class",
+        "description": "Class declaration",
+        "body": [
+            "class ${1:$TM_FILENAME_BASE}${2: extends ${3:base}};",
+            "",
+            "\t$0",
+            "",
+            "\tfunction new();",
+            "\t\t",
+            "\tendfunction",
+            "",
+            "endclass"
+        ]
+    },
+    "typedef_enum": {
+        "prefix": "typeenum, tenum",
+        "description": "Typedef enum",
+        "body": [
+            "typedef enum logic [${1:1}:0] {",
+            "\t${2:VALUE_A},",
+            "\t${3:VALUE_B}",
+            "} ${4:name_e};"
+        ]
+    },
+    "typedef_struct": {
+        "prefix": "typestruct, tstruct",
+        "description": "Typedef packed struct",
+        "body": [
+            "typedef struct packed {",
+            "\t${1:logic [7:0] field};",
+            "\t$0",
+            "} ${2:name_t};"
+        ]
+    },
+    "typedef_logic": {
+        "prefix": "typelogic, tlogic",
+        "description": "Typedef logic vector",
+        "body": ["typedef logic [${1:WIDTH}-1:0] ${2:name_t};"]
+    },
+    "unique_case": {
+        "prefix": "ucase",
+        "description": "unique case statement",
+        "body": [
+            "unique case (${1:expression})",
+            "\t${2:choice}: begin",
+            "\t\t$0",
+            "\tend",
+            "\tdefault: begin",
+            "\t\t",
+            "\tend",
+            "endcase"
+        ]
+    },
+    "foreach": {
+        "prefix": "foreach",
+        "description": "foreach loop",
+        "body": ["foreach (${1:array}[${2:i}]) begin", "\t$0", "end"]
+    },
+    "assert_immediate": {
+        "prefix": "assert",
+        "description": "Immediate assertion",
+        "body": [
+            "assert (${1:condition})$2 else $error(${3:\"message\"});"
+        ]
+    },
+    "assert_concurrent": {
+        "prefix": "assertp",
+        "description": "Concurrent property assertion",
+        "body": [
+            "${1:a_name}: assert property (@(posedge ${2:clk}) disable iff (!${3:rst_n})",
+            "\t${4:antecedent} |-> ${5:consequent});"
+        ]
+    },
+    "module_template": {
+        "prefix": "sv",
+        "description": "Kalray SystemVerilog module template",
+        "body": [
+            "//----------------------------------------------------------------------------------",
+            "//                             KALRAY-SA",
+            "//     Reproduction and Communication of this document is strictly prohibited",
+            "//       unless specifically authorized in writing by KALRAY-SA.",
+            "//",
+            "//----------------------------------------------------------------------------------",
+            "//  Ver     Modified By      Date         Changes",
+            "//  ---     -----------      ----         -------",
+            "//  1.0     T.ANGLIVIEL                   Initial version",
+            "//----------------------------------------------------------------------------------",
+            "//",
+            "//----------------------------------------------------------------------------------",
+            "",
+            "module ${1:$TM_FILENAME_BASE} #(",
+            "\tparameter ${2:WIDTH} = ${3:8}",
+            ") (",
+            "\tinput  logic             clk,",
+            "\tinput  logic             rst_n,",
+            "\t$0",
+            ");",
+            "",
+            "endmodule"
+        ]
+    }
+}

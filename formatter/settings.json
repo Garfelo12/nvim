@@ -1,0 +1,7 @@
+{
+    "removeComments": false,
+    "removeAsserts": false,
+    "keywordCase": "lowercase",
+    "typeNameCase": "lowercase",
+    "indentation": "  "
+}

@@ -435,3 +435,21 @@
 
 (component_instantiation_statement
   (instantiated_unit) @scopename.inner)
+
+;-------------------------------------------------------------------------------
+; User additions — granular navigation (all real grammar nodes)
+;-------------------------------------------------------------------------------
+(signal_declaration)                 @signal.outer
+(constant_declaration)               @constant.outer
+(variable_declaration)               @variable.outer
+(type_declaration)                   @type.outer
+(component_declaration)              @component.outer
+(component_instantiation_statement)  @instance.outer
+(process_statement)                  @process.outer
+(subprogram_definition)              @subprogram.outer
+(entity_declaration)                 @entity.outer
+[
+  (if_generate_statement)
+  (for_generate_statement)
+  (case_generate_statement)
+] @generate.outer
