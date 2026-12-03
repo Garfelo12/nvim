@@ -63,6 +63,7 @@ o.inccommand     = "split"
 o.laststatus     = 2                     -- per-window statusline
 o.winborder      = "rounded"             -- default border for floats (hover, etc.)
 o.arabicshape    = true                  -- proper Arabic glyph shaping
+-- o.wrap           = false
 o.shortmess:append("I")                  -- skip the intro splash screen
 
 -- Built-in statusline (replaces lualine): file, flags, branch, ft, position
@@ -424,8 +425,6 @@ require("lazy").setup({
     dependencies = { "hrsh7th/cmp-nvim-lsp" },
     config = function()
       local lspconfig = require("lspconfig")
-      local configs   = require("lspconfig.configs")
-      local util      = require("lspconfig.util")
 
       -- Advertise nvim-cmp's completion capabilities to whatever server runs
       local ok_cmp, cmp_lsp = pcall(require, "cmp_nvim_lsp")
@@ -446,21 +445,71 @@ require("lazy").setup({
         -- DVT (AMIQ) — one server, mixed-language: one -lang per nature
         -- (vhdl + vlog), exactly like DVT's own VS Code extension does for
         -- mixed projects. `vlog` covers both Verilog and SystemVerilog.
-        local handlers = {
-          ["dvt/server/ping"]              = vim.lsp.with(function() return {} end, {}),
-          ["dvt/diagrams/refreshDiagrams"] = vim.lsp.with(function() return {} end, {}),
-        }
-        if not configs.dvt then
-          configs.dvt = {
-            default_config = {
-              cmd                 = { "dvt_ls-stdio", "start .", "-lang vhdl", "-lang vlog" },
-              filetypes           = { "vhdl", "verilog", "systemverilog" },
-              root_dir            = util.root_pattern(".dvt") or util.find_git_ancestor,
-              single_file_support = true,
-            },
-          }
+        -- Native vim.lsp.config (nvim 0.11+); the lspconfig framework is deprecated.
+        local noop = function() return {} end
+
+        -- DVT project root for a path. Anything inside $MPPA_FE uses the
+        -- curated $MPPA_FE/.dvt (hand-maintained default.build), even if a
+        -- subdir has its own auto-generated .dvt. Elsewhere: nearest .dvt.
+        local function realpath(p) return p and (vim.uv.fs_realpath(p) or vim.fs.normalize(p)) end
+        local function dvt_root(path)
+          path = realpath(path)
+          if not path then return nil end
+          local fe = realpath(vim.env.MPPA_FE)
+          if fe and vim.fn.isdirectory(fe .. "/.dvt") == 1
+            and (path == fe or vim.startswith(path, fe .. "/")) then
+            return fe
+          end
+          -- ~/.dvt is a stray auto-project (DVT creates one wherever it's
+          -- started without a .dvt), never a real root.
+          local root = vim.fs.root(path, ".dvt")
+          if root and root == realpath(vim.env.HOME) then return nil end
+          return root
         end
-        lspconfig.dvt.setup({ handlers = handlers, capabilities = capabilities })
+
+        vim.lsp.config("dvt", {
+          -- Build the resolved project root, never nvim's cwd: `start .` from a
+          -- subdir makes DVT create a fresh auto-discovered .dvt there.
+          cmd = function(dispatchers, config)
+            local root = config.root_dir or vim.fn.getcwd()
+            return vim.lsp.rpc.start(
+              { "dvt_ls-stdio", "start", root, "-lang", "vhdl", "-lang", "vlog" },
+              dispatchers, { cwd = root })
+          end,
+          filetypes    = { "vhdl", "verilog", "systemverilog" },
+          root_dir     = function(bufnr, on_dir)
+            on_dir(dvt_root(vim.api.nvim_buf_get_name(bufnr)))
+          end,
+          capabilities = capabilities,
+          handlers     = {
+            ["dvt/server/ping"]              = noop,
+            ["dvt/diagrams/refreshDiagrams"] = noop,
+          },
+          -- Share the session among files of the same project; a lone file
+          -- outside any project (no root) joins whatever session is running.
+          reuse_client = function(client, config)
+            return client.name == config.name and not client:is_stopped()
+              and (config.root_dir == nil or client.root_dir == config.root_dir)
+          end,
+        })
+        vim.lsp.enable("dvt")
+
+        -- Eager start: `nvim .` opens Oil, which has no HDL filetype, so DVT
+        -- would only launch (and begin its slow project build) on the first
+        -- .vhd/.sv file. If cwd belongs to a DVT project, start it now,
+        -- detached from any buffer; files opened later reuse this client.
+        local function dvt_eager_start()
+          local root = dvt_root(vim.fn.getcwd())
+          if not root or #vim.lsp.get_clients({ name = "dvt", _uninitialized = true }) > 0 then return end
+          local cfg = vim.deepcopy(vim.lsp.config.dvt)
+          cfg.name, cfg.root_dir = "dvt", root
+          vim.lsp.start(cfg, { attach = false })
+        end
+        if vim.v.vim_did_enter == 1 then
+          dvt_eager_start()
+        else
+          vim.api.nvim_create_autocmd("VimEnter", { once = true, callback = dvt_eager_start })
+        end
       end
     end,
   },
@@ -615,27 +664,88 @@ require("lazy").setup({
   -- ── Oil file explorer
   {
     'stevearc/oil.nvim',
-    ---@module 'oil'
-    ---@type oil.SetupOpts
-    opts = {},
-    -- Optional dependencies
-    dependencies = { { "nvim-mini/mini.icons", opts = {
-        extension = {
-          vhd  = { glyph = "", hl = "MiniIconsBlue"  },
-          vhdl = { glyph = "", hl = "MiniIconsBlue"  },
-          v    = { glyph = "", hl = "MiniIconsGreen" },
-          vh   = { glyph = "", hl = "MiniIconsGreen" },
-          sv   = { glyph = "", hl = "MiniIconsCyan"  },
-          svh  = { glyph = "", hl = "MiniIconsCyan"  },
-        },
-    } } },
-    -- dependencies = { "nvim-tree/nvim-web-devicons" }, -- use if you prefer nvim-web-devicons
-    -- Lazy loading is not recommended because it is very tricky to make it work correctly in all situations.
+    dependencies = {
+      { "nvim-mini/mini.icons",
+          opts = {
+            extension = {
+              vhd  = { glyph = "", hl = "MiniIconsBlue"  },
+              vhdl = { glyph = "", hl = "MiniIconsBlue"  },
+              v    = { glyph = "", hl = "MiniIconsGreen" },
+              vh   = { glyph = "", hl = "MiniIconsGreen" },
+              sv   = { glyph = "", hl = "MiniIconsCyan"  },
+              svh  = { glyph = "", hl = "MiniIconsCyan"  },
+            }
+          }
+      },
+      { "MagicDuck/grug-far.nvim" },
+    },
     lazy = false,
-    config = function()
-      require("oil").setup({
-      })
-    end,
+    opts = {
+      keymaps = {
+        ["gs"] = {
+          desc = "grug-far on entry",
+          mode = "n",
+          callback = function()
+            local oil = require("oil")
+            local entry, dir = oil.get_cursor_entry(), oil.get_current_dir()
+            if not entry or not dir then return end
+            require("grug-far").open({
+              transient = true,
+              prefills = { paths = (dir .. entry.name):gsub(" ", "\\ ") },
+            })
+          end,
+        },
+      },
+    },
+  },
+
+  -- Search and replace
+  {
+    "MagicDuck/grug-far.nvim",
+    cmd = "GrugFar",
+    opts = {},
+  },
+
+  -- ── CSV viewer (aligned columns, sticky header)
+  {
+    "hat0uma/csvview.nvim",
+    cmd  = { "CsvViewEnable", "CsvViewDisable", "CsvViewToggle" },
+    opts = {
+      parser = { comments = { "#", "//" } },
+      view   = { display_mode = "border" },
+      keymaps = {
+        textobject_field_inner = { "if", mode = { "o", "x" } },
+        textobject_field_outer = { "af", mode = { "o", "x" } },
+        jump_next_field_end    = { "<Tab>",   mode = { "n", "v" } },
+        jump_prev_field_end    = { "<S-Tab>", mode = { "n", "v" } },
+        jump_next_row          = { "<Enter>",   mode = { "n", "v" } },
+        jump_prev_row          = { "<S-Enter>", mode = { "n", "v" } },
+      },
+    },
+    keys = {
+      -- ';'-separated, first line is the header (EDA tool / RAM-compiler CSV template)
+      {
+        "<leader>cv",
+        function()
+          require("csvview").toggle(0, {
+            parser = { delimiter = ";" },
+            view   = { header_lnum = 1 },
+          })
+        end,
+        desc = "CSV view (';' delimited, header on line 1)",
+      },
+      -- same, for plain ','-separated files
+      {
+        "<leader>cV",
+        function()
+          require("csvview").toggle(0, {
+            parser = { delimiter = "," },
+            view   = { header_lnum = 1 },
+          })
+        end,
+        desc = "CSV view (',' delimited, header on line 1)",
+      },
+    },
   },
 
   -- ── Surround
@@ -671,6 +781,37 @@ require("lazy").setup({
       { "<leader>cc", "<cmd>CopilotChatToggle<cr>", mode = { "n", "v" }, desc = "Copilot Chat (toggle)" },
       { "<leader>cm", "<cmd>CopilotChatModels<cr>",                      desc = "Copilot: pick model" },
       { "<leader>cq", ":CopilotChat ",              mode = { "n", "v" }, desc = "Copilot: quick ask" },
+    },
+  },
+
+-- ╭──────────────────────────────────────────────────────╮
+-- │                Claude Code integration               │
+-- ╰──────────────────────────────────────────────────────╯
+  -- Runs the `claude` CLI in a side split and exposes the same IDE protocol
+  -- as the VS Code extension: Claude sees your selection/open file, and its
+  -- edits open as native Neovim diffs you can accept or reject.
+  {
+    "coder/claudecode.nvim",
+    cmd = { "ClaudeCode", "ClaudeCodeFocus", "ClaudeCodeSend", "ClaudeCodeAdd", "ClaudeCodeTreeAdd" },
+    opts = {
+      terminal = {
+        provider               = "native",  -- built-in :terminal, no snacks.nvim needed
+        split_side             = "right",
+        split_width_percentage = 0.35,      -- matches the CopilotChat panel width
+      },
+    },
+    keys = {
+      { "<leader>a",  nil,                                desc = "AI / Claude Code" },
+      { "<leader>ac", "<cmd>ClaudeCode<cr>",              desc = "Claude: toggle" },
+      { "<leader>af", "<cmd>ClaudeCodeFocus<cr>",         desc = "Claude: focus" },
+      { "<leader>ar", "<cmd>ClaudeCode --resume<cr>",     desc = "Claude: resume session" },
+      { "<leader>aC", "<cmd>ClaudeCode --continue<cr>",   desc = "Claude: continue last" },
+      { "<leader>am", "<cmd>ClaudeCodeSelectModel<cr>",   desc = "Claude: select model" },
+      { "<leader>ab", "<cmd>ClaudeCodeAdd %<cr>",         desc = "Claude: add buffer" },
+      { "<leader>as", "<cmd>ClaudeCodeSend<cr>",          mode = "v", desc = "Claude: send selection" },
+      { "<leader>as", "<cmd>ClaudeCodeTreeAdd<cr>",       desc = "Claude: add file", ft = { "oil", "netrw" } },
+      { "<leader>aa", "<cmd>ClaudeCodeDiffAccept<cr>",    desc = "Claude: accept diff" },
+      { "<leader>ad", "<cmd>ClaudeCodeDiffDeny<cr>",      desc = "Claude: reject diff" },
     },
   },
 
