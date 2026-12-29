@@ -219,6 +219,20 @@ map({ "n", "v", "x" }, "<C-k>", "10k", opts)
 map("t", "<Leader><ESC>", "<C-\\><C-n>",  opts)
 map("n", "<leader>te",    ":terminal<CR>", opts)
 
+-- Tab pages (<leader>t prefix; th/tt/tv/te are terminals)
+map("n", "<leader>tn", "<cmd>tabnew<CR>",      { desc = "Tab: new" })
+map("n", "<leader>tc", "<cmd>tabclose<CR>",    { desc = "Tab: close" })
+map("n", "<leader>to", "<cmd>tabonly<CR>",     { desc = "Tab: close others" })
+map("n", "<leader>tl", "<cmd>tabnext<CR>",     { desc = "Tab: next" })
+map("n", "<leader>tp", "<cmd>tabprevious<CR>", { desc = "Tab: previous" })
+map("n", "<leader>t>", "<cmd>+tabmove<CR>",    { desc = "Tab: move right" })
+map("n", "<leader>t<", "<cmd>-tabmove<CR>",    { desc = "Tab: move left" })
+map("n", "<leader>ts", "<cmd>tab split<CR>",   { desc = "Tab: open current file" })
+-- <leader> + number row (unshifted AZERTY) jumps to that tab
+for i, key in ipairs({ "&", "é", '"', "'", "(", "-", "è", "_", "ç" }) do
+  map("n", "<leader>" .. key, "<cmd>tabnext " .. i .. "<CR>", { desc = "Tab: go to " .. i })
+end
+
 -- Training: disable Escape and arrow keys to enforce hjkl
 map("n",               "<Esc>",   "<Nop>", opts)
 map({ "n", "i", "v" }, "<Up>",    "<Nop>", opts)
