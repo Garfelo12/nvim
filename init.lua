@@ -80,8 +80,24 @@ function _G.StatuslineLint()
 end
 vim.api.nvim_create_autocmd("DiagnosticChanged", { command = "redrawstatus!" })
 
+-- Tab pages live in the statusline instead of a top bar. Only drawn in the
+-- active window, and only when there is more than one tab. Clickable.
+o.showtabline = 0
+function _G.StatuslineTabs()
+  local tabs = vim.api.nvim_list_tabpages()
+  if #tabs < 2 or tonumber(vim.g.actual_curwin) ~= vim.api.nvim_get_current_win() then
+    return ""
+  end
+  local current, out = vim.api.nvim_get_current_tabpage(), {}
+  for i, tab in ipairs(tabs) do
+    local hl = tab == current and "TabLineSel" or "TabLine"
+    out[#out + 1] = ("%%%dT%%#%s# %d %%*%%T"):format(i, hl, i)
+  end
+  return table.concat(out) .. "  "
+end
+
 -- Built-in statusline (replaces lualine): file, flags, lint, branch, ft, position
-o.statusline = " %f %m%r%=%{%v:lua.StatuslineLint()%}%{get(b:,'gitsigns_head','')}  %y  %l:%c  %P "
+o.statusline = "%{%v:lua.StatuslineTabs()%} %f %m%r%=%{%v:lua.StatuslineLint()%}%{get(b:,'gitsigns_head','')}  %y  %l:%c  %P "
 
 vim.g.mapleader = " "  -- must be set before plugins load
 
