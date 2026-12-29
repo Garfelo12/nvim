@@ -139,8 +139,7 @@ case "$CHOICE" in
     # verible-verilog-ls already installed in step 2.
     have "$INSTALL_DIR/verible-verilog-ls" >/dev/null 2>&1 || true
     echo
-    warn "To use this backend, launch nvim with:  NVIM_LSP_BACKEND=oss nvim"
-    warn "Make it permanent by adding to your shell rc:  export NVIM_LSP_BACKEND=oss"
+    warn "The config defaults to this backend — no NVIM_LSP_BACKEND needed."
     ;;
   d|D|dvt|*)
     msg "DVT backend selected"
@@ -152,7 +151,8 @@ case "$CHOICE" in
       warn "Install DVT, then expose its language server as 'dvt_ls-stdio' on PATH"
       warn "(the config calls: dvt_ls-stdio start . -lang vhdl -lang vlog)."
     fi
-    warn "The config defaults to DVT — no NVIM_LSP_BACKEND needed."
+    warn "To use this backend, launch nvim with:  NVIM_LSP_BACKEND=dvt nvim"
+    warn "Make it permanent by adding to your shell rc:  export NVIM_LSP_BACKEND=dvt"
     ;;
 esac
 

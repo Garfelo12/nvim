@@ -66,8 +66,22 @@ o.arabicshape    = true                  -- proper Arabic glyph shaping
 -- o.wrap           = false
 o.shortmess:append("I")                  -- skip the intro splash screen
 
--- Built-in statusline (replaces lualine): file, flags, branch, ft, position
-o.statusline = " %f %m%r%=%{get(b:,'gitsigns_head','')}  %y  %l:%c  %P "
+-- Error / warning count for the statusline (Verilog/SV buffers only). Counts
+-- every diagnostic in the buffer (verilator + LSP), i.e. the gutter dots.
+function _G.StatuslineLint()
+  local ft = vim.bo.filetype
+  if ft ~= "systemverilog" and ft ~= "verilog" then return "" end
+  local sev   = vim.diagnostic.severity
+  local count = vim.diagnostic.count(0)
+  local e, w  = count[sev.ERROR] or 0, count[sev.WARN] or 0
+  return ("%sE:%d%%* %sW:%d%%*  "):format(
+    e > 0 and "%#DiagnosticError#" or "", e,
+    w > 0 and "%#DiagnosticWarn#"  or "", w)
+end
+vim.api.nvim_create_autocmd("DiagnosticChanged", { command = "redrawstatus!" })
+
+-- Built-in statusline (replaces lualine): file, flags, lint, branch, ft, position
+o.statusline = " %f %m%r%=%{%v:lua.StatuslineLint()%}%{get(b:,'gitsigns_head','')}  %y  %l:%c  %P "
 
 vim.g.mapleader = " "  -- must be set before plugins load
 
@@ -76,7 +90,15 @@ vim.g.mapleader = " "  -- must be set before plugins load
 -- ╰──────────────────────────────────────────────────────╯
 -- Diagnostics: rely on a floating box rather than inline squiggles
 vim.diagnostic.config({
-  underline     = true,      -- set false if you want the squiggle gone entirely
+  underline     = { severity = vim.diagnostic.severity.ERROR },  -- errors only; false = none
+  signs = {                  -- gutter dots, coloured by severity
+    text = {
+      [vim.diagnostic.severity.ERROR] = "●",
+      [vim.diagnostic.severity.WARN]  = "●",
+      [vim.diagnostic.severity.INFO]  = "·",
+      [vim.diagnostic.severity.HINT]  = "·",
+    },
+  },
   severity_sort = true,
   virtual_text  = false,     -- no inline text; the float carries the message
   float = {
@@ -300,6 +322,21 @@ require("lazy").setup({
   -- ── Git gutter signs (also feeds the statusline branch)
   { "lewis6991/gitsigns.nvim", opts = {} },
 
+  -- ── Git UI (Magit-like status, commit, rebase, log) ──
+  {
+    "NeogitOrg/neogit",
+    dependencies = {
+      "nvim-lua/plenary.nvim",
+      "sindrets/diffview.nvim",
+      "nvim-telescope/telescope.nvim",
+    },
+    cmd = "Neogit",
+    keys = {
+      { "<leader>gg", "<cmd>Neogit<cr>", desc = "Git status (Neogit)" },
+    },
+    opts = {},
+  },
+
   -- ── Fuzzy finder ─────────────────────────────────────
   {
     "nvim-telescope/telescope.nvim",
@@ -433,12 +470,30 @@ require("lazy").setup({
       -- ── LSP backend selector ─────────────────────────────────────────
       -- "dvt" : AMIQ DVT — one commercial server, mixed-language.
       -- "oss" : open source — vhdl_ls (VHDL) + verible-verilog-ls (V/SV).
-      -- Pick at launch:   NVIM_LSP_BACKEND=oss nvim
-      local backend = vim.env.NVIM_LSP_BACKEND or "dvt"
+      -- Default is "oss". Pick at launch:   NVIM_LSP_BACKEND=dvt nvim
+      local backend = vim.env.NVIM_LSP_BACKEND or "oss"
 
       if backend == "oss" then
         -- VHDL: rust_hdl / VHDL-LS  (github.com/VHDL-LS/rust_hdl)
-        lspconfig.vhdl_ls.setup({ capabilities = capabilities })
+        -- vhdl_ls panics at startup if it can't find its std/ieee libraries,
+        -- and it only searches next to its own binary, so pass them explicitly.
+        local vhdl_cmd = { "vhdl_ls" }
+        for _, dir in ipairs({ "~/.vhdl_ls/vhdl_libraries", "~/.cargo/vhdl_libraries" }) do
+          dir = vim.fs.normalize(dir)
+          if vim.fn.isdirectory(dir) == 1 then
+            vim.list_extend(vhdl_cmd, { "--libraries", dir })
+            break
+          end
+        end
+        vim.lsp.config("vhdl_ls", {
+          cmd          = vhdl_cmd,
+          capabilities = capabilities,
+          -- Project root: nearest vhdl_ls.toml, else the git repo, else cwd.
+          root_dir     = function(bufnr, on_dir)
+            on_dir(vim.fs.root(bufnr, "vhdl_ls.toml") or vim.fs.root(bufnr, ".git") or vim.fn.getcwd())
+          end,
+        })
+        vim.lsp.enable("vhdl_ls")
         -- Verilog / SystemVerilog: verible-verilog-ls  (part of Verible)
         lspconfig.verible.setup({ capabilities = capabilities })
       else
@@ -536,6 +591,8 @@ require("lazy").setup({
     },
     config = function()
       local cmp = require("cmp")
+      -- Module name -> full instantiation (lua/sv_inst.lua)
+      cmp.register_source("sv_inst", require("sv_inst").new())
       cmp.setup({
         snippet = {
           expand = function(args) require("luasnip").lsp_expand(args.body) end,
@@ -548,7 +605,7 @@ require("lazy").setup({
           ["<Tab>"]     = cmp.mapping.confirm({ select = true }),
         }),
         sources = cmp.config.sources(
-          { { name = "nvim_lsp" }, { name = "luasnip" } },
+          { { name = "sv_inst" }, { name = "nvim_lsp" }, { name = "luasnip" } },
           { { name = "buffer" } }
         ),
       })
@@ -584,36 +641,89 @@ require("lazy").setup({
         }),
       })
 
-      -- Verilog / SystemVerilog formatter (Verible). Reads stdin, writes
-      -- stdout — same <leader>ma flow as vhdl-beautify. `--stdin_name` gives
-      -- Verible the real filename for context and diagnostics; the trailing
-      -- "-" tells it to read the source from stdin.
-      --   --indentation_spaces=2            2-space indent, spaces only
-      --   --module_net_variable_alignment   force-align contiguous signal
-      --                                     declarations (default "infer"
-      --                                     only aligned pre-aligned groups)
-      local verible = h.make_builtin({
-        name      = "verible_format",
+      -- Verilog / SystemVerilog formatter: formatter/sv-beautify. It runs
+      -- Verible, falls back to a tolerant indenter when the file has syntax
+      -- errors, then aligns declarations and assignments. Args go to Verible.
+      --   --indentation_spaces=2   2-space indent, spaces only
+      local sv_beautify = h.make_builtin({
+        name      = "sv_beautify",
         method    = null_ls.methods.FORMATTING,
         filetypes = { "verilog", "systemverilog" },
         generator = h.formatter_factory({
-          command  = "verible-verilog-format",
+          command  = "sv-beautify",
           args     = {
             "--stdin_name=$FILENAME",
             "--indentation_spaces=2",
-            "--module_net_variable_alignment=align",
             -- instance ports/params & module port headers default to "wrap"
             -- (uses --wrap_spaces=4); force plain 2-space indentation instead
             "--named_port_indentation=indent",
             "--named_parameter_indentation=indent",
             "--port_declarations_indentation=indent",
-            "-",
           },
           to_stdin = true,
         }),
       })
 
-      null_ls.setup({ sources = { vhdl_beautify, verible } })
+      -- Verilog / SystemVerilog linter: verilator --lint-only -Wall, on open and
+      -- on save. Verible only checks syntax/style; Verilator elaborates the
+      -- design, so it finds width mismatches, undriven/unused signals, latches…
+      -- Packages (*_pkg.sv) and submodules are looked up in the file's own dir.
+      local verilator_lint = h.make_builtin({
+        name      = "verilator",
+        method    = null_ls.methods.DIAGNOSTICS_ON_SAVE,
+        filetypes = { "verilog", "systemverilog" },
+        generator = h.generator_factory({
+          command         = "verilator",
+          args            = function(params)
+            local file = params.bufname
+            local dir  = vim.fs.dirname(file)
+            local args = {
+              "--lint-only", "-Wall", "-Wno-fatal", "--timing",
+              "-Wno-UNUSEDPARAM", -- fires on every package constant a module skips
+              "+libext+.sv+.v", "-y", dir, "+incdir+" .. dir,
+            }
+            -- Packages must be compiled before the files that import them
+            for _, pkg in ipairs(vim.fn.glob(dir .. "/*_pkg.sv", true, true)) do
+              if pkg ~= file then table.insert(args, pkg) end
+            end
+            table.insert(args, file)
+            return args
+          end,
+          format          = "raw",
+          from_stderr     = true,
+          timeout         = 15000,
+          check_exit_code = function() return true end, -- non-zero on lint errors
+          on_output       = function(params, done)
+            local diags = {}
+            for line in (params.output or ""):gmatch("[^\r\n]+") do
+              -- %Warning-CODE: file:row:col: message   (CODE is optional)
+              local kind, code, file, row, col, msg =
+                line:match("^%%(%a+)%-?([%w_]*): (.-):(%d+):(%d+): (.*)$")
+              if kind then
+                local sev = vim.diagnostic.severity[kind == "Error" and "ERROR" or "WARN"]
+                local d = { row = row, col = col, severity = sev, message = msg,
+                            code = code ~= "" and code or nil }
+                if file == params.bufname then
+                  table.insert(diags, d)
+                elseif kind == "Error" then
+                  -- A broken package/submodule stops the lint: say so on line 1
+                  d.row, d.col = 1, 1
+                  d.message = ("%s:%s: %s"):format(vim.fs.basename(file), row, msg)
+                  table.insert(diags, d)
+                end
+              end
+            end
+            done(diags)
+          end,
+        }),
+      })
+
+      local sources = { vhdl_beautify, sv_beautify }
+      -- DVT does its own semantic checks, so only lint with the oss backend
+      if (vim.env.NVIM_LSP_BACKEND or "oss") == "oss" and vim.fn.executable("verilator") == 1 then
+        table.insert(sources, verilator_lint)
+      end
+      null_ls.setup({ sources = sources })
     end,
   },
 
@@ -648,7 +758,27 @@ require("lazy").setup({
   {
     "echasnovski/mini.nvim",
     version = "*",
-    config  = function() require("mini.ai").setup() end,
+    config  = function()
+      require("mini.ai").setup()
+
+      -- Auto-close ( [ { " ' ` in insert mode; typing the closer steps over it,
+      -- <BS> inside an empty pair deletes both, <CR> opens an indented block.
+      require("mini.pairs").setup({
+        mappings = {
+          -- No pairing after a letter/digit: VHDL clk'event, English don't
+          ["'"] = { action = "closeopen", pair = "''", neigh_pattern = "[^%w_\\].", register = { cr = false } },
+        },
+      })
+      -- Verilog/SV use ' and ` unpaired: 8'hFF, '0, '{...}, `define
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern  = { "verilog", "systemverilog" },
+        callback = function(ev)
+          for _, c in ipairs({ "'", "`" }) do
+            vim.keymap.set("i", c, c, { buffer = ev.buf })
+          end
+        end,
+      })
+    end,
   },
   { "junegunn/vim-easy-align" },
   { "tpope/vim-repeat" },
@@ -681,6 +811,7 @@ require("lazy").setup({
     },
     lazy = false,
     opts = {
+      view_options = { show_hidden = true },
       keymaps = {
         ["gs"] = {
           desc = "grug-far on entry",

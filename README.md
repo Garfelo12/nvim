@@ -13,14 +13,16 @@ offers to sync plugins. See [Requirements](#requirements) for what it does.
 ## Features
 - LSP (completion, diagnostics, hover, go-to-definition, references, call
   hierarchy). Two selectable backends:
-  - **DVT** (default) — one AMIQ server, mixed-language (`-lang vhdl -lang vlog`)
-  - **open source** — `vhdl_ls` (VHDL) + `verible-verilog-ls` (Verilog/SV),
-    enabled with `NVIM_LSP_BACKEND=oss`
+  - **DVT** — one AMIQ server, mixed-language (`-lang vhdl -lang vlog`),
+    enabled with `NVIM_LSP_BACKEND=dvt`
+  - **open source** (default) — `vhdl_ls` (VHDL) + `verible-verilog-ls` (Verilog/SV)
 - Treesitter highlighting / indent / text-object navigation for VHDL and
   Verilog/SystemVerilog
 - Snippets for VHDL, Verilog and SystemVerilog
 - Formatting: `vhdl-beautify` (VHDL) and `verible-verilog-format`
   (Verilog/SystemVerilog), both on `<leader>ma`
+- Linting: `verilator --lint-only -Wall` (Verilog/SystemVerilog) on open and on save,
+  with the open source backend and `verilator` on `PATH`
 - Telescope + Oil file navigation, jumper, git signs
 
 ## Language coverage
@@ -42,14 +44,16 @@ at the top of the script — edit them to change what gets installed.
 - `jumper` ([link](https://github.com/homerours/jumper))
 
 **LSP backend (choose one, the installer sets it up):**
-- **DVT**: `dvt_ls-stdio` on `PATH` — AMIQ commercial server (you provide it)
+- **DVT**: `dvt_ls-stdio` on `PATH` — AMIQ commercial server (you provide it);
+  select with `export NVIM_LSP_BACKEND=dvt`
 - **open source**: `vhdl_ls` ([rust_hdl](https://github.com/VHDL-LS/rust_hdl))
-  + `verible-verilog-ls` ([Verible](https://github.com/chipsalliance/verible));
-  select with `export NVIM_LSP_BACKEND=oss`
+  + `verible-verilog-ls` ([Verible](https://github.com/chipsalliance/verible)), used by default
 
 **Formatters (optional, `<leader>ma`):**
 - `vhdl-beautify` — VHDL, bundled in `formatter/` (needs `node`)
-- `verible-verilog-format` — Verilog/SystemVerilog (Verible)
+- `sv-beautify` — Verilog/SystemVerilog, bundled in `formatter/` (needs `node`). Runs
+  `verible-verilog-format`, falls back to a tolerant indenter on syntax errors,
+  then aligns declarations and assignments (`=`, `<=`)
 
 ### Installing the formatters
 `init.lua` prepends the bundled `formatter/` directory to `PATH`, so the
